@@ -230,12 +230,18 @@ async function sync(request, env) {
   const seed = Math.max(0, Math.min(MAX_BOOTSTRAP_TROPHIES, Number(body.trophies) || 0));
   const now = Math.floor(Date.now() / 1000);
   const season = new Date().toISOString().slice(0, 7);
+  const team = Array.isArray(body.team) ? body.team.filter(Boolean).slice(0, 3).map(String) : [];
+  const teamJson = JSON.stringify(team);
 
   await env.DB.prepare(
-    `INSERT INTO players (user_id, name, trophies, best, season, updated_at, last_battle_at)
-     VALUES (?, ?, ?, ?, ?, ?, 0)
-     ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`
-  ).bind(id, name, seed, seed, season, now).run();
+    `INSERT INTO players (user_id, name, trophies, best, season, team, last_seen, updated_at, last_battle_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+     ON CONFLICT(user_id) DO UPDATE SET
+       name = excluded.name,
+       team = CASE WHEN excluded.team != '[]' THEN excluded.team ELSE players.team END,
+       last_seen = excluded.last_seen,
+       updated_at = excluded.updated_at`
+  ).bind(id, name, seed, seed, season, teamJson, now, now).run();
 
   const row = await env.DB.prepare(
     "SELECT trophies, best FROM players WHERE user_id = ?"
@@ -288,6 +294,46 @@ async function battle(request, env) {
   return json({ ok: true, trophies: to, best: best });
 }
 
+async function match(request, env) {
+  const body = await readBody(request);
+  const user = await verifyInitData(body.initData, env.BOT_TOKEN);
+  if (!user) return json({ error: "bad_init" }, 401);
+
+  const id = String(user.id);
+  const now = Math.floor(Date.now() / 1000);
+  const team = Array.isArray(body.team) ? body.team.filter(Boolean).slice(0, 3).map(String) : [];
+
+  const me = await env.DB.prepare("SELECT trophies FROM players WHERE user_id = ?").bind(id).first();
+  if (!me) return json({ error: "unknown_player" }, 409);
+
+  if (team.length === 3) {
+    await env.DB.prepare(
+      "UPDATE players SET team = ?, last_seen = ?, updated_at = ? WHERE user_id = ?"
+    ).bind(JSON.stringify(team), now, now, id).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE players SET last_seen = ?, updated_at = ? WHERE user_id = ?"
+    ).bind(now, now, id).run();
+  }
+
+  const row = await env.DB.prepare(
+    `SELECT user_id, name, trophies, team FROM players
+      WHERE user_id != ? AND last_seen >= ? AND team != '[]'
+        AND ABS(trophies - ?) <= 400
+      ORDER BY RANDOM() LIMIT 1`
+  ).bind(id, now - 900, me.trophies).first();
+
+  if (!row) return json({ waiting: true });
+
+  let oppTeam = [];
+  try { oppTeam = JSON.parse(row.team || "[]"); } catch (e) { oppTeam = []; }
+  if (oppTeam.length !== 3) return json({ waiting: true });
+
+  return json({
+    opponent: { id: row.user_id, name: row.name, trophies: row.trophies, team: oppTeam }
+  });
+}
+
 async function leaderboard(request, env) {
   const body = await readBody(request);
   const user = await verifyInitData(body.initData, env.BOT_TOKEN);
@@ -336,6 +382,7 @@ export default {
     try {
       if (url.pathname === "/api/sync" && request.method === "POST") return sync(request, env);
       if (url.pathname === "/api/battle" && request.method === "POST") return battle(request, env);
+  if (url.pathname === "/api/match" && request.method === "POST") return match(request, env);
       if (url.pathname === "/api/leaderboard" && request.method === "POST") return leaderboard(request, env);
       if (url.pathname === "/api/invoice" && request.method === "POST") return invoice(request, env);
       if (url.pathname === "/api/claim" && request.method === "POST") return claim(request, env);

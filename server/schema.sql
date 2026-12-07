@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS players (
   trophies       INTEGER NOT NULL DEFAULT 0,
   best           INTEGER NOT NULL DEFAULT 0,
   season         TEXT NOT NULL DEFAULT '',
+  team           TEXT NOT NULL DEFAULT '[]',
+  last_seen      INTEGER NOT NULL DEFAULT 0,
   updated_at     INTEGER NOT NULL DEFAULT 0,
   last_battle_at INTEGER NOT NULL DEFAULT 0
 );
