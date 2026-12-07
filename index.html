@@ -1015,7 +1015,7 @@ body::after{
       </div>
       <div class="log" id="battleLog" aria-live="polite"></div>
       <div class="section" id="historySection" hidden>
-        <div class="section-head"><h2 class="h2">Последние бои</h2></div>
+        <div class="section-head"><h2 class="h2">Последние бои</h2><span class="sub num" id="historyStat"></span></div>
         <div class="panel history" id="battleHistory"></div>
       </div>
     </section>
@@ -3157,6 +3157,13 @@ function renderHistory() {
   var list = Array.isArray(state.history) ? state.history : [];
   if (!list.length) { sec.hidden = true; return; }
   sec.hidden = false;
+  var st = $("#historyStat");
+  if (st) {
+    var wins = state.stats.wins || 0, duels = state.stats.duels || 0;
+    var pct = duels ? Math.round(wins / duels * 100) : 0;
+    st.textContent = wins + " / " + duels + " · " + pct + "%";
+    st.title = T("Побед из дуэлей", "Wins out of duels", "胜场 / 对战总数");
+  }
   box.innerHTML = list.map(function (it) {
     var d = new Date(it.ts || Date.now());
     var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
