@@ -1247,6 +1247,9 @@ var DEFAULTS = {
   seenIntro: false,
   firstOfferUsed: false,
   offerReady: false,
+  lastWinDay: "",
+  lastLoginDay: "",
+  loginStreak: 0,
   chests: {},
   factionRewards: {},
   season: { xp: 0, premium: false, claimedFree: [], claimedPaid: [] },
@@ -1353,7 +1356,20 @@ var PHRASES = {
   "Коллекция": ["Collection", "收藏"],
   "карт": ["cards", "张卡"],
   "Вы": ["You", "你"],
-  "Игрок": ["Player", "玩家"]
+  "Игрок": ["Player", "玩家"],
+  "Уровень": ["Level", "等级"],
+  "Сезон I · Пепел": ["Season I · Ash", "第一赛季 · 灰烬"],
+  "уровень": ["level", "等级"],
+  "Три приёма на бой: натиск, щит, лечение.": [
+    "Three abilities per battle: rush, shield, heal",
+    "每场战斗三个技能：突袭、护盾、治疗"
+  ],
+  "Бой идёт…": ["Battle in progress…", "对战中…"],
+  "Нужно 3 карты": ["Need 3 cards", "需要3张卡"],
+  "Восстановить энергию": ["Restore energy", "恢复能量"],
+  "Начать дуэль": ["Start duel", "开始对战"],
+  "Снесите все три карты соперника": ["Destroy all three rival cards", "击败对手全部三张卡"],
+  "Тапните по карте, чтобы ударить": ["Tap a card to strike", "点击卡牌发动攻击"]
 };
 
 function currentLang() { return state.lang || "ru"; }
@@ -1973,6 +1989,30 @@ function weekKey() {
   return t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2);
 }
 
+var LOGIN_REWARDS = [
+  { c: 50 }, { g: 5 }, { c: 100 }, { g: 10 }, { c: 150 }, { g: 15 }, { g: 30 }
+];
+
+function dailyLogin() {
+  var today = dayKey();
+  if (state.lastLoginDay === today) return;
+  var streak = 1;
+  if (state.lastLoginDay) {
+    var prev = new Date(state.lastLoginDay + "T00:00:00").getTime();
+    var now = new Date(today + "T00:00:00").getTime();
+    if (Math.round((now - prev) / 86400000) === 1) streak = Math.min(7, (state.loginStreak || 0) + 1);
+  }
+  state.loginStreak = streak;
+  state.lastLoginDay = today;
+  var r = LOGIN_REWARDS[streak - 1] || LOGIN_REWARDS[0];
+  var parts = [];
+  if (r.c) { state.coins += r.c; parts.push("+" + r.c + " " + T("монет", "coins", "金币")); }
+  if (r.g) { state.gems += r.g; parts.push("+" + r.g + " " + T("гемов", "gems", "宝石")); }
+  save();
+  renderTop();
+  toast(T("Вход, день " + streak + ": ", "Login, day " + streak + ": ", "登录第 " + streak + " 天：") + parts.join(", "));
+}
+
 function ensureQuests() {
   var today = dayKey();
   if (!state.quests || state.quests.date !== today || !state.quests.list || !state.quests.list.length) {
@@ -2462,8 +2502,29 @@ var team = [];
 var battleRunning = false;
 
 function autoTeam() {
-  team = [];
-  ensureTeam();
+  var owned = CARDS.filter(function (c) { return (state.owned[c.id] || 0) > 0; });
+  if (!owned.length) { team = []; return; }
+  owned.sort(function (a, b) { return cardPower(b) - cardPower(a); });
+
+  function trioScore(arr) {
+    if (arr.length < 3) return -1;
+    var sum = arr.reduce(function (s, c) { return s + cardPower(c); }, 0);
+    return sum * teamSynergy(arr).atk;
+  }
+
+  var best = owned.slice(0, 3);
+  var bestScore = trioScore(best);
+
+  Object.keys(FACTIONS).forEach(function (f) {
+    var same = owned.filter(function (c) { return c.faction === f; });
+    if (same.length < 2) return;
+    var others = owned.filter(function (c) { return c.faction !== f; });
+    var trio = same.slice(0, 3).concat(others).slice(0, 3);
+    var sc = trioScore(trio);
+    if (sc > bestScore) { best = trio; bestScore = sc; }
+  });
+
+  team = best.map(function (c) { return c.id; });
 }
 
 function ensureTeam() {
@@ -2511,7 +2572,13 @@ function renderDuel() {
   var synEl = $("#synergyLine");
   if (synEl) {
     if (syn.count) {
-      synEl.innerHTML = "<b>" + esc(FACTIONS[syn.faction].name) + " ×" + syn.count + "</b> · " + syn.label;
+      var fName = T(FACTIONS[syn.faction].name,
+        { flame: "Flame", frost: "Frost", wild: "Nature", light: "Light", shadow: "Shadow" }[syn.faction] || FACTIONS[syn.faction].name,
+        { flame: "火焰", frost: "寒霜", wild: "自然", light: "光", shadow: "暗影" }[syn.faction] || FACTIONS[syn.faction].name);
+      var sLabel = syn.count === 3
+        ? T("+10% атаки и здоровья", "+10% attack and HP", "攻击与生命 +10%")
+        : T("+4% атаки", "+4% attack", "攻击 +4%");
+      synEl.innerHTML = "<b>" + esc(fName) + " ×" + syn.count + "</b> · " + sLabel;
       synEl.classList.add("is-on");
     } else {
       synEl.textContent = "2 карты одной фракции дают +4% атаки, 3 — +10% атаки и здоровья";
@@ -2642,12 +2709,12 @@ function renderLeaderboard(box, d) {
 function syncFightButton() {
   var fight = $("#fightBtn");
   if (!fight) return;
-  if (battleRunning) { fight.disabled = true; fight.textContent = "Бой идёт…"; return; }
-  if (teamCards().length !== 3) { fight.disabled = true; fight.textContent = "Нужно 3 карты"; return; }
+  if (battleRunning) { fight.disabled = true; fight.textContent = T("Бой идёт…", "Battle…", "对战中…"); return; }
+  if (teamCards().length !== 3) { fight.disabled = true; fight.textContent = T("Нужно 3 карты", "Need 3 cards", "需要3张卡"); return; }
   fight.disabled = false;
   fight.textContent = energyNow() < ENERGY_COST
-    ? "Восстановить энергию"
-    : "Начать дуэль · " + ENERGY_COST + " энергии";
+    ? T("Восстановить энергию", "Restore energy", "恢复能量")
+    : T("Начать дуэль", "Start duel", "开始对战") + " · " + ENERGY_COST + T(" энергии", " energy", " 能量");
 }
 
 function renderEnergy() {
@@ -3128,7 +3195,7 @@ function playBattle(b, onFinish) {
       var amount = Math.round(target.maxHp * 0.2);
       target.hp = Math.min(target.maxHp, target.hp + amount);
       setHp(aNodes[target.slot], target.hp, target.maxHp);
-      ticker.textContent = "Лечение: " + cardName(target.card) + " +" + amount;
+      ticker.textContent = T("Лечение: ", "Heal: ", "治疗：") + cardName(target.card) + " +" + amount;
       return true;
     }
 
@@ -3271,9 +3338,9 @@ function playBattle(b, onFinish) {
     }
 
     function foeLine(used) {
-      if (used === "boost") return "жму натиск";
-      if (used === "guard") return "ставлю щит";
-      if (used && used.indexOf("heal:") === 0) return "лечусь";
+    if (used === "boost") return T("жму натиск", "burning rush", "发动突袭");
+    if (used === "guard") return T("ставлю щит", "shield up", "开启护盾");
+    if (used && used.indexOf("heal:") === 0) return T("лечусь", "healing", "治疗中");
       return "";
     }
 
@@ -3284,17 +3351,17 @@ function playBattle(b, onFinish) {
         else b.foe.energy = Math.min(5, b.foe.energy + 1);
 
         if (side === "a") {
-          if (chip) { chip.textContent = "Ваш ход"; chip.classList.remove("is-foe"); }
+          if (chip) { chip.textContent = T("Ваш ход", "Your turn", "你的回合"); chip.classList.remove("is-foe"); }
           if (auto || skipped) {
-            if (hint) hint.textContent = "Авто играет за вас";
+            if (hint) hint.textContent = T("Авто играет за вас", "Auto is playing for you", "自动为你出牌");
             if (!skipped) await sleep(700 + Math.random() * 500);
           } else {
-            if (hint) hint.textContent = "Тапните по карте, чтобы ударить";
+            if (hint) hint.textContent = T("Тапните по карте, чтобы ударить", "Tap a card to strike", "点击卡牌发动攻击");
             await waitAction();
           }
         } else {
-          if (chip) { chip.textContent = "Ход соперника"; chip.classList.add("is-foe"); }
-          if (hint) hint.textContent = b.rival.name + " думает…";
+          if (chip) { chip.textContent = T("Ход соперника", "Rival's turn", "对手回合"); chip.classList.add("is-foe"); }
+          if (hint) hint.textContent = b.rival.name + T(" думает…", " is thinking…", " 思考中…");
           if (!skipped) await sleep(paced ? 1500 + Math.random() * 900 : 520 + Math.random() * 300);
         }
 
@@ -3305,7 +3372,7 @@ function playBattle(b, onFinish) {
           var ev = res.events[i];
           if (ev.k === "hit") {
             if (ev.side === "b" && !skipped) {
-              ticker.textContent = b.rival.name + " целится в " + cardName(b.A[ev.aSlot].card);
+              ticker.textContent = b.rival.name + T(" целится в ", " targets ", " 瞄准 ") + cardName(b.A[ev.aSlot].card);
               markAim(ev.aSlot, true);
               await sleep(paced ? 700 : 380);
             }
@@ -3319,8 +3386,8 @@ function playBattle(b, onFinish) {
           } else if (ev.k === "down") {
             markDead(ev);
             ticker.textContent = ev.text;
-            if (ev.side === "a" && !skipped) say("минус");
-            if (ev.side === "b" && !skipped) say("ладно, этого снимаю");
+            if (ev.side === "a" && !skipped) say(T("минус", "one down", "减员"));
+            if (ev.side === "b" && !skipped) say(T("ладно, этого снимаю", "fine, taking that one", "好，收下这张"));
           }
         }
 
@@ -3449,6 +3516,11 @@ async function startBattle() {
     questProgress("streak2", state.winStreak);
     if (state.weekly.week === weekKey()) {
       state.weekly.wins = Math.min(WEEKLY.wins, state.weekly.wins + 1);
+    }
+    if (state.lastWinDay !== dayKey()) {
+      state.lastWinDay = dayKey();
+      state.gems += 10;
+      toast(T("Первая победа дня: +10 гемов", "First win of the day: +10 gems", "今日首胜：+10 宝石"));
     }
     save();
   }
@@ -3787,7 +3859,7 @@ function renderSeasonBanner() {
     if (state.season.claimedFree.indexOf(lv) === -1) pending++;
     if (state.season.premium && state.season.claimedPaid.indexOf(lv) === -1) pending++;
   });
-  t.textContent = SEASON.name + " · уровень " + lvl;
+  t.textContent = T("Сезон I · Пепел", "Season I · Ash", "第一赛季 · 灰烬") + " · " + T("уровень", "level", "等级") + " " + lvl;
   $("#bannerSub").textContent = pending
     ? pending + " " + plural(pending, "награда ждёт", "награды ждут", "наград ждут")
     : (lvl === 0 ? "Дуэли и наборы дают XP сезона" : "Следующая награда на уровне " + Math.min(lvl + 1, SEASON.levels));
@@ -4137,7 +4209,9 @@ function openCard(card) {
     } else {
       html += '<p class="sub" style="font-size:12px;color:var(--gold)">Максимальный уровень.</p>';
     }
-    html += '<div class="btn-row"><button class="btn btn-block" data-close type="button">Закрыть</button></div>';
+    html += '<div class="btn-row"><button class="btn btn-primary btn-block" id="toTeam" type="button">' +
+      T("В отряд", "To squad", "加入队伍") + "</button></div>" +
+      '<div class="btn-row"><button class="btn btn-block" data-close type="button">' + T("Закрыть", "Close", "关闭") + "</button></div>";
     if (extra > 0) {
       html += '<p class="sub" style="font-size:12px;margin-top:10px">Повторы этой карты принесли ' + extra + " осколков.</p>";
     }
@@ -4173,6 +4247,26 @@ function openCard(card) {
     upCard(card);
     closeSheet();
     openCard(card);
+  });
+
+  var toTeamBtn = $("#toTeam");
+  if (toTeamBtn) toTeamBtn.addEventListener("click", function () {
+    if (team.indexOf(card.id) >= 0) { toast(T("Уже в отряде", "Already in squad", "已在队伍中")); return; }
+    if (team.length < 3) {
+      team.push(card.id);
+    } else {
+      var weak = 0;
+      for (var i = 1; i < team.length; i++) {
+        var cur = CARDS.find(function (c) { return c.id === team[i]; });
+        var worst = CARDS.find(function (c) { return c.id === team[weak]; });
+        if (cur && worst && cardPower(cur) < cardPower(worst)) weak = i;
+      }
+      team[weak] = card.id;
+    }
+    closeSheet();
+    switchView("duel");
+    haptic("success");
+    sfx("tap");
   });
 }
 
@@ -4563,6 +4657,7 @@ function boot() {
   bindEvents();
   render();
   applyLang();
+  if (state.seenIntro) dailyLogin();
   if (!state.seenIntro) showIntro();
 
   var appRoot = document.getElementById("app");
