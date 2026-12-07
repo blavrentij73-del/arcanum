@@ -755,6 +755,8 @@ main{flex:1;padding:2px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 2
       <div class="filters" id="factionFilters" role="tablist" aria-label="Фильтр по фракциям"></div>
       <div class="filter-row">
         <button class="switch" id="onlyMissing" type="button" aria-pressed="false"><i></i>Только недостающие</button>
+        <button class="switch" id="ownedOnly" type="button" aria-pressed="false"><i></i>Только собранные</button>
+        <button class="switch" id="sortPower" type="button" aria-pressed="false"><i></i><span>По редкости</span></button>
         <span class="sub num" id="shardsLabel" style="font-size:12.5px">0 осколков</span>
       </div>
       <p class="sub" style="font-size:12px;margin-top:10px">За каждую собранную фракцию — 30 гемов и 200 осколков.</p>
@@ -2444,14 +2446,22 @@ function renderCollection() {
   grid.innerHTML = "";
 
   var list = CARDS.slice();
-  if (filters.faction !== "all") list = list.filter(function (c) { return c.faction === filters.faction; });
+if (filters.faction !== "all") list = list.filter(function (c) { return c.faction === filters.faction; });
+  if (filters.owned) list = list.filter(function (c) { return state.owned[c.id]; });
   if (filters.missing) list = list.filter(function (c) { return !state.owned[c.id]; });
 
   var order = ["mythic", "legendary", "epic", "rare", "common"];
-  list.sort(function (a, b) {
-    var d = order.indexOf(a.rarity) - order.indexOf(b.rarity);
-    return d !== 0 ? d : a.faction.localeCompare(b.faction);
-  });
+  if (filters.sort === "power") {
+    list.sort(function (a, b) {
+      var d = cardPower(b) - cardPower(a);
+      return d !== 0 ? d : a.faction.localeCompare(b.faction);
+    });
+  } else {
+    list.sort(function (a, b) {
+      var d = order.indexOf(a.rarity) - order.indexOf(b.rarity);
+      return d !== 0 ? d : a.faction.localeCompare(b.faction);
+    });
+  }
 
   if (!list.length) {
     grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>Здесь пусто</b>Смени фильтр — или открой ещё один набор.</div>';
@@ -2464,7 +2474,7 @@ function renderCollection() {
   });
 }
 
-var filters = { faction: "all", missing: false };
+var filters = { faction: "all", missing: false, owned: false, sort: "rarity" };
 
 function renderFilters() {
   var box = $("#factionFilters");
@@ -2495,6 +2505,19 @@ function renderFilters() {
   var sw = $("#onlyMissing");
   sw.classList.toggle("is-on", filters.missing);
   sw.setAttribute("aria-pressed", filters.missing ? "true" : "false");
+  var ownSw = $("#ownedOnly");
+  if (ownSw) {
+    ownSw.classList.toggle("is-on", filters.owned);
+    ownSw.setAttribute("aria-pressed", filters.owned ? "true" : "false");
+  }
+  var sortBtn = $("#sortPower");
+  if (sortBtn) {
+    var lbl = sortBtn.querySelector("span");
+    if (lbl) lbl.textContent = filters.sort === "power" ? T("По силе", "By power", "按战力") : T("По редкости", "By rarity", "按稀有度");
+    sortBtn.classList.toggle("is-on", filters.sort === "power");
+    sortBtn.setAttribute("aria-pressed", filters.sort === "power" ? "true" : "false");
+    sortBtn.setAttribute("aria-label", filters.sort === "power" ? T("Сортировка по силе", "Sorted by power", "按战力排序") : T("Сортировка по редкости", "Sorted by rarity", "按稀有度排序"));
+  }
 }
 
 /* ---------- дуэль ---------- */
@@ -4409,6 +4432,22 @@ $$("#modeSeg .seg-btn").forEach(function (b) {
 
   $("#onlyMissing").addEventListener("click", function () {
     filters.missing = !filters.missing;
+    if (filters.missing) filters.owned = false;
+    renderFilters();
+    renderCollection();
+  });
+
+  var ownBtn = $("#ownedOnly");
+  if (ownBtn) ownBtn.addEventListener("click", function () {
+    filters.owned = !filters.owned;
+    if (filters.owned) filters.missing = false;
+    renderFilters();
+    renderCollection();
+  });
+
+  var sortBtnEl = $("#sortPower");
+  if (sortBtnEl) sortBtnEl.addEventListener("click", function () {
+    filters.sort = filters.sort === "power" ? "rarity" : "power";
     renderFilters();
     renderCollection();
   });
