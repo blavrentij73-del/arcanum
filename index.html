@@ -1237,6 +1237,7 @@ var DEFAULTS = {
   bestTrophies: 0,
   seasonBest: 0,
   winStreak: 0,
+  team: [],
   bestStreak: 0,
   achv: {},
   loseStreak: 0,
@@ -2622,6 +2623,12 @@ function autoTeam() {
   });
 
   team = best.map(function (c) { return c.id; });
+  persistTeam();
+}
+
+function persistTeam() {
+  state.team = team.filter(Boolean).slice(0, 3);
+  save();
 }
 
 function ensureTeam() {
@@ -4361,6 +4368,7 @@ function openCard(card) {
       }
       team[weak] = card.id;
     }
+    persistTeam();
     closeSheet();
     switchView("duel");
     haptic("success");
@@ -4432,7 +4440,7 @@ function openTeamPicker(slotIndex) {
       team = team.filter(Boolean).slice(0, 3);
       while (team.length < 3) team.push(undefined);
       closeSheet();
-      save();
+      persistTeam();
       renderDuel();
       haptic("light");
     }
@@ -4769,6 +4777,9 @@ function boot() {
   applyTheme();
   checkLadderSeason();
   initEnergy();
+  if (!team.length && state.team && state.team.length) {
+    team = state.team.filter(function (id) { return id && state.owned[id]; });
+  }
   if (!team.length) autoTeam();
   bindEvents();
   render();
