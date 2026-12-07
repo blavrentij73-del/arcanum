@@ -786,6 +786,7 @@ body::after{
 .hdelta.win{color:#9ff0bd}
 .hdelta.lose{color:#ff9aa4}
 .htime{color:var(--muted);font-size:11.5px}
+.rival-roll{margin-left:6px;font-size:12px;padding:2px 0}
 #view-home .hero::before{display:none}
 #view-home .hero::after{opacity:.10;right:-90px;top:-40px}
 #view-home .hero{
@@ -843,6 +844,9 @@ body::after{
       <div class="hero" style="padding-top:14px">
         <h1 class="h1">Собери Арканум</h1>
         <p class="sub">Соберите трёх бойцов, выйдите на арену и сносите карты соперника. Победы поднимают кубки, наборы добавляют карты.</p>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn btn-primary" id="goArena" type="button">На арену</button>
+        </div>
       </div>
 
       <div class="panel progress-card">
@@ -1013,6 +1017,7 @@ body::after{
         <div class="section-head"><h2 class="h2">Твой отряд</h2><button class="link" id="autoTeam" type="button">Автосбор</button></div>
         <div class="slots" id="teamSlots"></div>
         <div class="synergy" id="synergyLine"></div>
+        <div class="sub num" id="teamPower" style="margin-top:6px;font-size:12px"></div>
       </div>
       <div class="vs"><i></i><span>против</span><i></i></div>
       <div class="rival-line" id="rivalLine"></div>
@@ -1726,6 +1731,7 @@ var PHRASES_MORE = {
   "Соперник:": ["Rival:", "对手："],
   "Искра": ["Spark", "火花"],
   "Медный двор": ["Copper Yard", "铜院"],
+  "На арену": ["To the arena", "前往竞技场"],
   "Настройки": ["Settings", "设置"],
   "против": ["vs", "对阵"],
   "заряд полный": ["charge full", "已充满"],
@@ -3117,6 +3123,11 @@ function renderDuel() {
   }
 
   var syn = teamSynergy(teamCards());
+  var tp = $("#teamPower");
+  if (tp) {
+    var totalPow = teamCards().reduce(function (s, c) { return s + cardPower(c); }, 0);
+    tp.textContent = T("Сила отряда: ", "Squad power: ", "队伍战力：") + totalPow;
+  }
   var synEl = $("#synergyLine");
   if (synEl) {
     if (syn.count) {
@@ -3148,7 +3159,14 @@ function renderDuel() {
   var line = $("#rivalLine");
   if (line) {
     line.innerHTML = '<span class="rival-dot"></span>Соперник: <b>' + esc(pendingRival.name) + "</b> · " +
-      fmt(pendingRival.trophies) + " кубков";
+      fmt(pendingRival.trophies) + " кубков" +
+      ' <button class="link rival-roll" id="rerollRival" type="button">' + T("Другой", "Another", "换一个") + "</button>";
+    var rr = $("#rerollRival");
+    if (rr) rr.addEventListener("click", function () {
+      pendingRival = makeRival();
+      renderDuel();
+      haptic("light");
+    });
   }
 
   renderArena();
@@ -4964,6 +4982,8 @@ function bindEvents() {
 
   $("#chipTrophies").addEventListener("click", function () { switchView("duel"); });
   $("#editProfile").addEventListener("click", openProfile);
+  var goArena = $("#goArena");
+  if (goArena) goArena.addEventListener("click", function () { switchView("duel"); haptic("light"); });
   var achvBtn = $("#achvBtn");
   if (achvBtn) achvBtn.addEventListener("click", openAchievements);
   $("#avatarBtn").addEventListener("click", openProfile);
