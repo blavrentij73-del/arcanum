@@ -122,6 +122,9 @@ main{flex:1;padding:2px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 2
 .avatar-picker{display:flex;gap:10px;margin-top:14px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:13.5px;font-weight:650}
 .toggle-row input{width:20px;height:20px;accent-color:#7c5cff}
+.lang-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.lang-btn{height:34px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.lang-btn.is-on{background:var(--panel2);color:var(--text)}
 .top-note{font-size:11px;color:var(--muted);padding:0 2px 8px;letter-spacing:.04em}
 .quest-list{padding:10px 12px}
 .quest{display:flex;align-items:center;gap:10px;padding:9px 0}
@@ -325,6 +328,9 @@ main{flex:1;padding:2px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 2
 .vs i:last-child{background:linear-gradient(to left,transparent,var(--line2))}
 .enemy-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .rival-line{display:flex;align-items:center;justify-content:center;gap:7px;margin:-6px 0 10px;font-size:12px;color:var(--muted)}
+.synergy{margin-top:10px;font-size:12px;line-height:1.35;color:var(--muted);text-align:center}
+.synergy.is-on{color:var(--gold)}
+.synergy b{color:inherit;font-weight:800}
 .rival-line b{color:var(--text);font-weight:750}
 .rival-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pulseDot 2s ease-in-out infinite}
 @keyframes pulseDot{0%,100%{opacity:.45}50%{opacity:1}}
@@ -814,6 +820,7 @@ main{flex:1;padding:2px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 2
       <div class="section" style="margin-top:16px">
         <div class="section-head"><h2 class="h2">Твой отряд</h2><button class="link" id="autoTeam" type="button">Автосбор</button></div>
         <div class="slots" id="teamSlots"></div>
+        <div class="synergy" id="synergyLine"></div>
       </div>
       <div class="vs"><i></i><span>против</span><i></i></div>
       <div class="rival-line" id="rivalLine"></div>
@@ -1085,6 +1092,20 @@ var CARDS = [
   { id: "sh-24", name: "Дыхание за спиной", faction: "shadow", rarity: "mythic",    power: 90, trait: "drain", flavor: "Ты не увидишь. Только обернёшься." }
 ];
 
+var CARD_NAMES_RAW = "fl-1|Spark|火星;fl-2|Ember|余烬;fl-3|Ash Warden|灰烬守卫;fl-4|Flame Whirl|烈焰旋风;fl-5|Rune Smith|符文铁匠;fl-6|Ash Phoenix|灰烬凤凰;fl-7|Kairos, First Flame|凯罗斯·初火;fl-8|Fire Step|火步;fl-9|Ash Priestess|灰烬女祭司;fl-10|Heart of the Forge|熔炉之心;fl-11|Coal Hound|煤犬;fl-12|Tarling|焦油怪;fl-13|Brand|火把;fl-14|Sparkling|火花精;fl-15|Bonfire|篝火;fl-16|Hot Coal|炽炭;fl-17|Firebrand|火灵;fl-18|Blazing Blade|炽焰之刃;fl-19|Smoke Veil|烟幕;fl-20|Smoldering Idol|闷烧神像;fl-21|Ash Maiden|灰烬少女;fl-22|Molten Colossus|熔岩巨像;fl-23|Torch of Heavens|天火之炬;fl-24|Salamander|沙罗曼蛇;fr-1|Ice Needle|冰针;fr-2|Frost Wolf|霜狼;fr-3|Cold Warden|严寒守卫;fr-4|Snow Shroud|雪幕;fr-5|Permafrost|永久冻土;fr-6|Heart of Winter|冬之心;fr-7|Rime|霜凇;fr-8|Snow Owl|雪鸮;fr-9|Ice Vein|冰脉;fr-10|Pole Guardian|极地守卫;fr-11|Chilling|寒灵;fr-12|Icicle|冰锥;fr-13|Arctic Owl|北极鸮;fr-14|Black Ice|黑冰;fr-15|Frost Hare|霜兔;fr-16|Ice Hedgehog|冰刺猬;fr-17|Blizzard|暴风雪;fr-18|Ice Carapace|冰甲;fr-19|Snow Leopard|雪豹;fr-20|Rime Whip|霜冻长鞭;fr-21|Frost Giant|霜巨人;fr-22|Icebreaker|破冰者;fr-23|Warden of Cold|极寒看守;fr-24|Heart of Frost|寒霜之心;wi-1|Sprout|幼苗;wi-2|Thorn Hound|荆棘犬;wi-3|Oakwood|橡树林;wi-4|Beastface|兽面;wi-5|World Root|世界之根;wi-6|Moss|苔藓;wi-7|Blackthorn|黑刺;wi-8|Bee Swarm|蜂群;wi-9|Tree-Herder|牧树者;wi-10|First Sprout|初芽;wi-11|Mossback|苔背;wi-12|Poison Shoot|毒芽;wi-13|Forest Hedgehog|林刺猬;wi-14|Wolfroot|狼根;wi-15|Fern|蕨;wi-16|Grass Whip|草鞭;wi-17|Wooden Face|木面;wi-18|Wasp Swarm|黄蜂群;wi-19|Stone Growth|石瘤;wi-20|Mire|泥沼;wi-21|Forest Spirit|林灵;wi-22|Giant Beast|巨兽;wi-23|World Tree|世界树;wi-24|Walking Forest|行走之林;li-1|Firefly|萤火;li-2|Dawn Blade|黎明之刃;li-3|Keeper|守护者;li-4|Cathedral Bell|教堂之钟;li-5|Azure Ray|蔚蓝光束;li-6|Dawn|黎明;li-7|Copper Bell|铜铃;li-8|Glazier|琉璃匠;li-9|Candle Flame|烛焰;li-10|Eternal Noon|永恒正午;li-11|Ray|光束;li-12|Mote|微尘;li-13|Candle|蜡烛;li-14|Matin|晨祷;li-15|Feather of Dawn|黎羽;li-16|Clearface|明颜;li-17|Mirror|明镜;li-18|Blade of Dawn|晨光之刃;li-19|Lightbringer|光之使者;li-20|Cloak of Dawn|黎明披风;li-21|Sky Herald|天界使者;li-22|Cathedral Angel|教堂天使;li-23|Warden of the Vault|穹顶守护;li-24|First Light|初光;sh-1|Gloom|昏暗;sh-2|Night Thief|夜贼;sh-3|Whisper|低语;sh-4|Twin Shadow|双影;sh-5|Faceless|无面者;sh-6|Shadow Behind|背后之影;sh-7|Companion Shadow|随身之影;sh-8|Name Collector|收名者;sh-9|Night Shroud|夜幕;sh-10|The One Who Waits|等待者;sh-11|Murk|幽暗;sh-12|Quiet Voice|无声之语;sh-13|Shade Rat|影鼠;sh-14|Dark Feather|暗羽;sh-15|Creeper|爬行者;sh-16|Dagger of Dark|暗影匕首;sh-17|Mask|假面;sh-18|Night Bee|夜蜂;sh-19|Shadow Away|驱影;sh-20|Black Mirror|黑镜;sh-21|Devourer|吞噬者;sh-22|Silent Quartet|无声四重奏;sh-23|Lord of Silence|沉默之主;sh-24|Breath Behind|背后的呼吸";
+
+var CARD_NAMES = {};
+CARD_NAMES_RAW.split(";").forEach(function (row) {
+  var p = row.split("|");
+  if (p.length === 3) CARD_NAMES[p[0]] = [p[1], p[2]];
+});
+
+function cardName(card) {
+  var m = CARD_NAMES[card.id];
+  if (!m || currentLang() === "ru") return card.name;
+  return currentLang() === "en" ? m[0] : m[1];
+}
+
 var PACKS = {
   basic: {
     id: "basic", name: "Базовый набор", desc: "3 карты. Хороший старт свода.",
@@ -1221,6 +1242,7 @@ var DEFAULTS = {
   lastDaily: null,
   theme: "amethyst",
   sound: true,
+  lang: "",
   themes: { amethyst: true },
   seenIntro: false,
   firstOfferUsed: false,
@@ -1262,6 +1284,148 @@ function save() {
   saveTimer = setTimeout(function () {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* хранилище недоступно */ }
   }, 120);
+}
+
+/* ============================================================
+   Локализация
+   ============================================================ */
+var LANGS = [
+  { id: "ru", label: "Рус" },
+  { id: "en", label: "Eng" },
+  { id: "zh", label: "中文" }
+];
+
+var PHRASES = {
+  "Главная": ["Home", "主页"],
+  "Наборы": ["Packs", "卡包"],
+  "Коллекция": ["Collection", "收藏"],
+  "Арена": ["Arena", "竞技场"],
+  "Лавка": ["Shop", "商店"],
+  "Собери Арканум": ["Build Arcanum", "构建阿卡努姆"],
+  "Ежедневный дар": ["Daily gift", "每日奖励"],
+  "Задания дня": ["Daily quests", "每日任务"],
+  "Быстрый старт": ["Quick start", "快速开始"],
+  "Жемчужина свода": ["Showcase", "珍藏"],
+  "Открыть набор": ["Open pack", "打开卡包"],
+  "Играть": ["Play", "开始"],
+  "Вскрой печать": ["Break the seal", "开启封印"],
+  "Свод": ["Codex", "图鉴"],
+  "Свод собран": ["Codex complete", "图鉴已集齐"],
+  "Три против трёх": ["Three versus three", "三对三"],
+  "Твой отряд": ["Your squad", "你的队伍"],
+  "Автосбор": ["Auto-pick", "自动编队"],
+  "Тренировка": ["Training", "训练"],
+  "Поддержка свода": ["Support the codex", "助力图鉴"],
+  "Гемы": ["Gems", "宝石"],
+  "Облики": ["Skins", "外观"],
+  "Сезон": ["Season", "赛季"],
+  "Обмен осколков": ["Shard exchange", "碎片兑换"],
+  "Обменять": ["Exchange", "兑换"],
+  "Профиль": ["Profile", "资料"],
+  "Звук в бою": ["Battle sound", "战斗音效"],
+  "Сохранить": ["Save", "保存"],
+  "Забрать": ["Claim", "领取"],
+  "Пропустить": ["Skip", "跳过"],
+  "Авто": ["Auto", "自动"],
+  "Ваш ход": ["Your turn", "你的回合"],
+  "Ход соперника": ["Rival's turn", "对手回合"],
+  "Натиск": ["Rush", "突袭"],
+  "Щит": ["Shield", "护盾"],
+  "Лечение": ["Heal", "治疗"],
+  "Победа": ["Victory", "胜利"],
+  "Поражение": ["Defeat", "失败"],
+  "Ваш урон": ["Your damage", "你的伤害"],
+  "Их урон": ["Their damage", "对方伤害"],
+  "Криты": ["Crits", "暴击"],
+  "Больше всех": ["Top fighter", "最佳单位"],
+  "Изменить": ["Edit", "编辑"],
+  "Энергия": ["Energy", "能量"],
+  "полный заряд": ["fully charged", "已充满"],
+  "Тапните по карте, чтобы ударить": ["Tap a card to strike", "点击卡牌发动攻击"],
+  "Снесите все три карты соперника": ["Destroy all three rival cards", "击败对手全部三张卡"],
+  "2 карты одной фракции дают +4% атаки, 3 — +10% атаки и здоровья": [
+    "2 cards of one faction: +4% attack. 3 cards: +10% attack and HP",
+    "同阵营2张：攻击+4%。3张：攻击与生命+10%"
+  ],
+  "сброс в полночь": ["resets at midnight", "午夜重置"],
+  "Новая": ["New", "新"],
+  "Соперник": ["Rival", "对手"],
+  "Коллекция": ["Collection", "收藏"],
+  "карт": ["cards", "张卡"],
+  "Вы": ["You", "你"],
+  "Игрок": ["Player", "玩家"]
+};
+
+function currentLang() { return state.lang || "ru"; }
+
+function T(ru, en, zh) {
+  var l = currentLang();
+  return l === "en" ? en : l === "zh" ? zh : ru;
+}
+
+function trPhrase(text) {
+  if (currentLang() === "ru") return null;
+  var e = PHRASES[text];
+  if (!e) return null;
+  return currentLang() === "en" ? e[0] : e[1];
+}
+
+function translateTree(root) {
+  if (currentLang() === "ru" || !root) return;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  var n;
+  while ((n = walker.nextNode())) {
+    var raw = n.nodeValue;
+    var key = raw.trim();
+    if (!key) continue;
+    var tr = trPhrase(key);
+    if (tr && tr !== key) n.nodeValue = raw.replace(key, tr);
+  }
+  var els = root.querySelectorAll ? root.querySelectorAll("[aria-label],[placeholder],[title]") : [];
+  Array.prototype.forEach.call(els, function (el) {
+    ["aria-label", "placeholder", "title"].forEach(function (attr) {
+      var v = el.getAttribute(attr);
+      if (!v) return;
+      var tr = trPhrase(v.trim());
+      if (tr) el.setAttribute(attr, tr);
+    });
+  });
+}
+
+var trTimer = 0;
+function scheduleTranslate() {
+  if (currentLang() === "ru") return;
+  if (trTimer) return;
+  trTimer = setTimeout(function () {
+    trTimer = 0;
+    translateTree(document.body);
+  }, 40);
+}
+
+function applyLang() {
+  document.documentElement.lang = currentLang() === "zh" ? "zh-Hans" : currentLang();
+  translateTree(document.body);
+  render();
+}
+
+function setLang(id) {
+  state.lang = id;
+  save();
+  closeSheet();
+  applyLang();
+  haptic("light");
+}
+
+function detectLang() {
+  var code = "";
+  try {
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) code = tg.initDataUnsafe.user.language_code || "";
+  } catch (e) { code = ""; }
+  if (!code) code = (navigator.language || "").toLowerCase();
+  code = String(code).toLowerCase();
+  if (code.indexOf("zh") === 0) return "zh";
+  if (code.indexOf("en") === 0) return "en";
+  return "ru";
 }
 
 /* ============================================================
@@ -1489,6 +1653,18 @@ function cardLevel(card) { return 1 + Math.min(MAX_LEVEL - 1, (state.up && state
 function cardPower(card) { return Math.round(card.power * (1 + 0.08 * (cardLevel(card) - 1))); }
 function dupCount(card) { return Math.max(0, (state.owned[card.id] || 0) - 1); }
 function upCost(level) { return level; }
+
+function teamSynergy(cards) {
+  var counts = {};
+  cards.forEach(function (c) { counts[c.faction] = (counts[c.faction] || 0) + 1; });
+  var bestFaction = null, best = 0;
+  Object.keys(counts).forEach(function (f) {
+    if (counts[f] > best) { best = counts[f]; bestFaction = f; }
+  });
+  if (best >= 3) return { faction: bestFaction, count: 3, atk: 1.1, hp: 1.1, label: "+10% атаки и здоровья" };
+  if (best >= 2) return { faction: bestFaction, count: 2, atk: 1.04, hp: 1, label: "+4% атаки" };
+  return { faction: null, count: 0, atk: 1, hp: 1, label: "" };
+}
 function upCard(card) {
   var lvl = cardLevel(card);
   if (lvl >= MAX_LEVEL) return;
@@ -1722,7 +1898,7 @@ function cardNode(card, opts) {
   btn.dataset.id = card.id;
   btn.setAttribute("aria-label",
     locked ? "Закрытая карта, " + RARITY[card.rarity].label
-           : card.name + ", " + RARITY[card.rarity].label + ", сила " + cardPower(card) + ", уровень " + cardLevel(card));
+           : cardName(card) + ", " + RARITY[card.rarity].label + ", сила " + cardPower(card) + ", уровень " + cardLevel(card));
 
   var inner = '<div class="card-art art-' + card.faction + '">' + sigil(card) +
     ((card.rarity === "legendary" || card.rarity === "mythic") && !locked ? '<div class="foil"></div>' : '') +
@@ -1744,7 +1920,7 @@ function cardNode(card, opts) {
   if (!locked && opts.count > 1) inner += '<span class="card-count">×' + opts.count + "</span>";
 
   inner += '<div class="card-foot">' +
-    '<span class="card-name">' + (locked ? "???" : esc(card.name)) + "</span>" +
+    '<span class="card-name">' + (locked ? "???" : esc(cardName(card))) + "</span>" +
     '<span class="card-pow num">' + (locked ? "—" : cardPower(card)) + "</span>" +
     "</div>";
 
@@ -1867,6 +2043,15 @@ function claimWeekly() {
   render();
 }
 
+var QLAB = {
+  win2: ["Win 2 battles", "赢得2场战斗"],
+  battle3: ["Play 3 battles", "进行3场战斗"],
+  pack1: ["Open a pack", "打开一个卡包"],
+  craft1: ["Craft a card", "合成一张卡"],
+  ability3: ["Use 3 abilities", "使用3次技能"],
+  streak2: ["Win 2 in a row", "连续赢得2场"]
+};
+
 function renderQuests() {
   ensureQuests();
   var box = $("#questBox");
@@ -1877,14 +2062,15 @@ function renderQuests() {
     var def = questDef(q.id);
     var row = document.createElement("div");
     row.className = "quest" + (q.done ? " is-done" : "");
-    row.innerHTML = '<div class="quest-body"><div class="quest-top"><span class="quest-name">' + def.label + "</span>" +
+    var qLab = currentLang() === "ru" || !QLAB[q.id] ? def.label : QLAB[q.id][currentLang() === "en" ? 0 : 1];
+    row.innerHTML = '<div class="quest-body"><div class="quest-top"><span class="quest-name">' + qLab + "</span>" +
       '<span class="quest-prog num">' + Math.min(q.prog, def.n) + " / " + def.n + "</span></div>" +
       '<div class="quest-bar"><i style="width:' + Math.round((Math.min(q.prog, def.n) / def.n) * 100) + '%"></i></div></div>';
 
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn btn-sm" + (q.done && !q.claimed ? " btn-primary" : "");
-    btn.textContent = q.claimed ? "Получено" : q.done ? "+" + def.gems : "В работе";
+    btn.textContent = q.claimed ? T("Получено", "Claimed", "已领取") : q.done ? "+" + def.gems : T("В работе", "In progress", "进行中");
     btn.disabled = !q.done || q.claimed;
     if (q.done && !q.claimed) btn.addEventListener("click", function () { claimQuest(idx); });
     row.appendChild(btn);
@@ -1893,7 +2079,8 @@ function renderQuests() {
 
   var w = document.createElement("div");
   w.className = "quest quest-week" + (state.weekly.wins >= WEEKLY.wins ? " is-done" : "");
-  w.innerHTML = '<div class="quest-body"><div class="quest-top"><span class="quest-name">Неделя: ' + WEEKLY.wins + " побед</span>" +
+  w.innerHTML = '<div class="quest-body"><div class="quest-top"><span class="quest-name">' +
+    T("Неделя: ", "Week: ", "本周：") + WEEKLY.wins + T(" побед", " wins", " 场胜利") + "</span>" +
     '<span class="quest-prog num">' + Math.min(state.weekly.wins, WEEKLY.wins) + " / " + WEEKLY.wins + "</span></div>" +
     '<div class="quest-bar"><i style="width:' + Math.round((Math.min(state.weekly.wins, WEEKLY.wins) / WEEKLY.wins) * 100) + '%"></i></div></div>';
 
@@ -1901,7 +2088,7 @@ function renderQuests() {
   wb.type = "button";
   var can = state.weekly.wins >= WEEKLY.wins && !state.weekly.claimed;
   wb.className = "btn btn-sm" + (can ? " btn-primary" : "");
-  wb.textContent = state.weekly.claimed ? "Получено" : can ? "+" + WEEKLY.gems : "В работе";
+  wb.textContent = state.weekly.claimed ? T("Получено", "Claimed", "已领取") : can ? "+" + WEEKLY.gems : T("В работе", "In progress", "进行中");
   wb.disabled = !can;
   if (can) wb.addEventListener("click", claimWeekly);
   w.appendChild(wb);
@@ -2025,6 +2212,12 @@ function openProfile() {
       initialOf(name) + "</button>";
   }
   html += "</div>" +
+    '<div class="lang-row" id="langPicker">' +
+    LANGS.map(function (l) {
+      return '<button class="lang-btn' + (currentLang() === l.id ? " is-on" : "") +
+        '" type="button" data-lang="' + l.id + '">' + l.label + "</button>";
+    }).join("") +
+    "</div>" +
     '<label class="toggle-row"><span>Звук в бою</span><input type="checkbox" id="soundToggle"' +
     (state.sound ? " checked" : "") + "></label>" +
     '<div class="btn-row"><button class="btn btn-primary btn-block" id="saveProfile" type="button">Сохранить</button></div>';
@@ -2039,6 +2232,10 @@ function openProfile() {
         x.classList.toggle("is-on", x === b);
       });
     });
+  });
+
+  $$("#langPicker .lang-btn").forEach(function (b) {
+    b.addEventListener("click", function () { setLang(b.dataset.lang); });
   });
 
   var soundToggle = $("#soundToggle");
@@ -2297,7 +2494,7 @@ function renderDuel() {
       if (card) {
         btn.classList.add("is-filled");
         btn.appendChild(cardNode(card, { static: true }));
-        btn.setAttribute("aria-label", "Слот " + (idx + 1) + ": " + card.name + ". Заменить");
+        btn.setAttribute("aria-label", "Слот " + (idx + 1) + ": " + cardName(card) + ". Заменить");
       } else {
         btn.textContent = "+";
         btn.setAttribute("aria-label", "Слот " + (idx + 1) + ": пусто. Выбрать карту");
@@ -2308,6 +2505,18 @@ function renderDuel() {
       });
       slots.appendChild(btn);
     })(i);
+  }
+
+  var syn = teamSynergy(teamCards());
+  var synEl = $("#synergyLine");
+  if (synEl) {
+    if (syn.count) {
+      synEl.innerHTML = "<b>" + esc(FACTIONS[syn.faction].name) + " ×" + syn.count + "</b> · " + syn.label;
+      synEl.classList.add("is-on");
+    } else {
+      synEl.textContent = "2 карты одной фракции дают +4% атаки, 3 — +10% атаки и здоровья";
+      synEl.classList.remove("is-on");
+    }
   }
 
   var enemies = enemyPreview();
@@ -2550,14 +2759,15 @@ function factionMult(a, b) {
   return 1;
 }
 
-function makeFighter(card, side, boost, slot) {
+function makeFighter(card, side, boost, slot, extra) {
   boost = boost || 1;
+  extra = extra || {};
   var p = cardPower(card);
-  var hp = Math.round(p * 5 * boost);
+  var hp = Math.round(p * 5 * boost * (extra.hp || 1));
   return {
     card: card, side: side, slot: slot,
     hp: hp, maxHp: hp,
-    atk: Math.round(p * boost),
+    atk: Math.round(p * boost * (extra.atk || 1)),
     trait: card.trait
   };
 }
@@ -2608,9 +2818,11 @@ function makeRival() {
 }
 
 function makeBattle(myCards, enemyCards, boost, rival) {
+  var syn = teamSynergy(myCards);
   return {
-    A: myCards.map(function (c, i) { return makeFighter(c, "a", 1, i); }),
+    A: myCards.map(function (c, i) { return makeFighter(c, "a", 1, i, { atk: syn.atk, hp: syn.hp }); }),
     B: enemyCards.map(function (c, i) { return makeFighter(c, "b", boost, i); }),
+    synergy: syn,
     ai: 0, bi: 0, turn: 0, guard: 0,
     over: false, won: false,
     rival: rival || makeRival(),
@@ -2735,7 +2947,7 @@ function stepBattle(b, focus) {
     foeUsed: attacker.side === "b" ? b.foe.used : "",
     defHp: defender.hp, defMax: defender.maxHp,
     atkHp: attacker.hp, atkMax: attacker.maxHp,
-    text: attacker.card.name + " → " + defender.card.name + ": −" + dmg +
+    text: cardName(attacker.card) + " → " + cardName(defender.card) + ": −" + dmg +
       (heal ? ", лечится на " + heal : "") + (crit ? ". Критический удар!" : "") +
       (boostHit ? " Натиск!" : "") + (guardHit ? " Щит!" : "")
   });
@@ -2757,7 +2969,7 @@ function stepBattle(b, focus) {
       dmg: d2, crit: false, heal: 0,
       defHp: defender.hp, defMax: defender.maxHp,
       atkHp: attacker.hp, atkMax: attacker.maxHp,
-      text: attacker.card.name + " повторяет удар — ещё " + d2 + "."
+      text: cardName(attacker.card) + " повторяет удар — ещё " + d2 + "."
     });
   }
 
@@ -2766,7 +2978,7 @@ function stepBattle(b, focus) {
       k: "down",
       side: defender.side,
       slot: defender.slot,
-      text: defender.card.name + " выбывает из дуэли."
+      text: cardName(defender.card) + " выбывает из дуэли."
     });
   }
 
@@ -2916,7 +3128,7 @@ function playBattle(b, onFinish) {
       var amount = Math.round(target.maxHp * 0.2);
       target.hp = Math.min(target.maxHp, target.hp + amount);
       setHp(aNodes[target.slot], target.hp, target.maxHp);
-      ticker.textContent = "Лечение: " + target.card.name + " +" + amount;
+      ticker.textContent = "Лечение: " + cardName(target.card) + " +" + amount;
       return true;
     }
 
@@ -3008,7 +3220,7 @@ function playBattle(b, onFinish) {
       for (var si = 1; si < b.stats.bySlot.length; si++) {
         if (b.stats.bySlot[si] > b.stats.bySlot[topSlot]) topSlot = si;
       }
-      var topName = (b.A[topSlot] && b.A[topSlot].card.name) || "—";
+      var topName = (b.A[topSlot] && cardName(b.A[topSlot].card)) || "—";
 
       box.innerHTML = "<h3>" + (b.won ? "Победа" : "Поражение") + "</h3>" +
         '<p class="result-foe">против ' + esc(b.rival.name) + "</p>" +
@@ -3093,7 +3305,7 @@ function playBattle(b, onFinish) {
           var ev = res.events[i];
           if (ev.k === "hit") {
             if (ev.side === "b" && !skipped) {
-              ticker.textContent = b.rival.name + " целится в " + b.A[ev.aSlot].card.name;
+              ticker.textContent = b.rival.name + " целится в " + cardName(b.A[ev.aSlot].card);
               markAim(ev.aSlot, true);
               await sleep(paced ? 700 : 380);
             }
@@ -3313,6 +3525,30 @@ function renderGems() {
     row.appendChild(b);
     gl.appendChild(row);
   });
+
+  var rate = 100, give = 10;
+  var ex = document.createElement("div");
+  ex.className = "gem-row";
+  ex.innerHTML = '<div class="gem-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6 16.5 16 3.5 16z" fill="currentColor"/></svg></div>' +
+    '<div style="flex:1;min-width:0"><div class="gem-name">Обмен осколков</div>' +
+    '<div class="gem-sub">' + rate + " осколков → " + give + " гемов · у тебя " + state.shards + "</div></div>";
+  var eb = document.createElement("button");
+  eb.type = "button";
+  eb.className = "btn btn-sm";
+  eb.textContent = "Обменять";
+  eb.disabled = state.shards < rate;
+  eb.addEventListener("click", function () {
+    if (state.shards < rate) return;
+    state.shards -= rate;
+    state.gems += give;
+    save();
+    haptic("success");
+    sfx("tap");
+    toast("+" + give + " гемов за " + rate + " осколков");
+    render();
+  });
+  ex.appendChild(eb);
+  gl.appendChild(ex);
 }
 
 function renderThemes() {
@@ -3877,7 +4113,7 @@ function openCard(card) {
     '<div class="detail-art"></div>' +
     '<div class="detail-body">' +
     '<span class="rarity-tag" style="color:' + r.color + '"><i class="dot"></i>' + r.label + "</span>" +
-    '<h2 class="h2">' + esc(card.name) + "</h2>" +
+    '<h2 class="h2">' + esc(cardName(card)) + "</h2>" +
     '<div class="sub" style="font-size:12.5px">' + esc(FACTIONS[card.faction].name) + "</div>" +
     '<div class="kv"><span>Сила</span><b class="num">' + cardPower(card) +
     (cardLevel(card) > 1 ? " <span style=\"color:var(--muted);font-size:11px\">(база " + card.power + ")</span>" : "") + "</b></div>" +
@@ -3926,7 +4162,7 @@ function openCard(card) {
       save();
       closeSheet();
       haptic("success");
-      toast("«" + card.name + "» в коллекции");
+      toast("«" + cardName(card) + "» в коллекции");
       render();
     });
   }
@@ -4040,6 +4276,7 @@ function render() {
   if (currentView === "collection") { renderFilters(); renderCollection(); }
   if (currentView === "duel") renderDuel();
   if (currentView === "shop") renderShop();
+  scheduleTranslate();
 }
 
 /* ============================================================
@@ -4318,13 +4555,19 @@ function attachTelegram() {
 }
 
 function boot() {
+  if (!state.lang) state.lang = detectLang();
   applyTheme();
   checkLadderSeason();
   initEnergy();
   if (!team.length) autoTeam();
   bindEvents();
   render();
+  applyLang();
   if (!state.seenIntro) showIntro();
+
+  var appRoot = document.getElementById("app");
+  if (appRoot) new MutationObserver(function () { scheduleTranslate(); })
+    .observe(appRoot, { childList: true, subtree: true, characterData: true });
 
   setInterval(function () {
     energyNow();
