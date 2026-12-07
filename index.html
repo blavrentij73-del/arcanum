@@ -768,6 +768,17 @@ body::after{
 .slot.is-filled .card{box-shadow:0 18px 40px -24px rgba(0,0,0,.95)}
 .slot:hover{transform:translateY(-2px)}
 .slot{transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.history{padding:8px 14px}
+.hrow{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px}
+.hrow + .hrow{border-top:1px solid var(--line)}
+.hdot{width:8px;height:8px;border-radius:50%;flex:none}
+.hdot.win{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.7)}
+.hdot.lose{background:#ff5d6c;box-shadow:0 0 8px rgba(255,93,108,.7)}
+.hname{flex:1}
+.hdelta{font-weight:700;font-variant-numeric:tabular-nums}
+.hdelta.win{color:#9ff0bd}
+.hdelta.lose{color:#ff9aa4}
+.htime{color:var(--muted);font-size:11.5px}
 #view-home .hero::before{display:none}
 #view-home .hero::after{opacity:.10;right:-90px;top:-40px}
 #view-home .hero{
@@ -1003,6 +1014,10 @@ body::after{
         <button class="btn btn-primary btn-block" id="fightBtn" type="button">Начать дуэль</button>
       </div>
       <div class="log" id="battleLog" aria-live="polite"></div>
+      <div class="section" id="historySection" hidden>
+        <div class="section-head"><h2 class="h2">Последние бои</h2></div>
+        <div class="panel history" id="battleHistory"></div>
+      </div>
     </section>
 
     <!-- SHOP -->
@@ -1409,6 +1424,7 @@ var DEFAULTS = {
   seasonBest: 0,
   winStreak: 0,
   team: [],
+  history: [],
   bestStreak: 0,
   achv: {},
   loseStreak: 0,
@@ -3131,6 +3147,25 @@ function renderDuel() {
   renderArena();
   renderEnergy();
   renderMode();
+  renderHistory();
+}
+
+function renderHistory() {
+  var box = $("#battleHistory");
+  var sec = $("#historySection");
+  if (!box || !sec) return;
+  var list = Array.isArray(state.history) ? state.history : [];
+  if (!list.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  box.innerHTML = list.map(function (it) {
+    var d = new Date(it.ts || Date.now());
+    var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    var res = it.w ? T("Победа", "Victory", "胜利") : T("Поражение", "Defeat", "失败");
+    return '<div class="hrow"><span class="hdot ' + (it.w ? "win" : "lose") + '"></span>' +
+      '<span class="hname">' + res + "</span>" +
+      '<span class="hdelta ' + (it.w ? "win" : "lose") + '">' + (it.d > 0 ? "+" : "") + (it.d || 0) + "</span>" +
+      '<span class="htime">' + hm + "</span></div>";
+  }).join("");
 }
 
 function renderMode() {
@@ -4054,6 +4089,10 @@ async function startBattle() {
   state.trophies = reward.trophyTo;
   state.bestTrophies = Math.max(state.bestTrophies, state.trophies);
   state.seasonBest = Math.max(state.seasonBest, state.trophies);
+  state.history = Array.isArray(state.history) ? state.history : [];
+  state.history.unshift({ w: !!reward.won, d: reward.trophyTo - reward.trophyFrom, ts: Date.now() });
+  state.history = state.history.slice(0, 8);
+  save();
   checkArenas();
   apiReportBattle(reward.trophyFrom, reward.trophyTo, reward.won);
 
