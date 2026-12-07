@@ -648,6 +648,7 @@ main{flex:1;padding:2px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 2
           <div class="profile-sub" id="profileSub">Пепелище · 0 кубков</div>
         </div>
         <button class="btn btn-sm" id="editProfile" type="button">Изменить</button>
+        <button class="btn btn-sm" id="achvBtn" type="button" aria-label="Достижения" title="Достижения" style="padding:0 11px">★</button>
       </div>
 
       <div class="hero" style="padding-top:14px">
@@ -1236,6 +1237,8 @@ var DEFAULTS = {
   bestTrophies: 0,
   seasonBest: 0,
   winStreak: 0,
+  bestStreak: 0,
+  achv: {},
   loseStreak: 0,
   shield: 0,
   ladderSeason: "",
@@ -2238,6 +2241,77 @@ function renderProfile() {
   } else {
     av.textContent = initialOf(name);
   }
+}
+
+var ACHIEVEMENTS = [
+  { id: "w1", name: "Первая кровь", desc: "Выиграть бой", target: 1, c: 50, have: function (s) { return s.stats.wins; } },
+  { id: "w10", name: "Ветеран", desc: "10 побед", target: 10, c: 150, have: function (s) { return s.stats.wins; } },
+  { id: "p5", name: "Открыватель", desc: "Открыть 5 наборов", target: 5, c: 100, have: function (s) { return s.stats.packs; } },
+  { id: "c30", name: "Собиратель", desc: "Собрать 30 карт", target: 30, g: 10, have: function () { return ownedCount(); } },
+  { id: "lvl3", name: "Закалка", desc: "Прокачать карту до 3 уровня", target: 3, c: 150, have: function () { return maxCardLevel(); } },
+  { id: "st5", name: "На волне", desc: "5 побед подряд", target: 5, g: 20, have: function (s) { return s.bestStreak || 0; } },
+  { id: "fac", name: "Стихия собрана", desc: "Собрать фракцию целиком", target: 1, g: 30, have: function () { return factionComplete() ? 1 : 0; } }
+];
+
+function maxCardLevel() {
+  var m = 1;
+  CARDS.forEach(function (c) { if (state.owned[c.id]) m = Math.max(m, cardLevel(c)); });
+  return m;
+}
+
+function factionComplete() {
+  return Object.keys(FACTIONS).some(function (f) {
+    var all = CARDS.filter(function (c) { return c.faction === f; });
+    return all.length && all.every(function (c) { return state.owned[c.id]; });
+  });
+}
+
+function achvHave(a) {
+  var v = 0;
+  try { v = a.have(state) || 0; } catch (e) { v = 0; }
+  return Math.max(0, Math.min(a.target, v));
+}
+
+function achvClaim(a) {
+  if (!a || state.achv[a.id] || achvHave(a) < a.target) return;
+  state.achv[a.id] = true;
+  if (a.c) state.coins += a.c;
+  if (a.g) state.gems += a.g;
+  save();
+  renderTop();
+  haptic("success");
+  toast(T("Награда: ", "Reward: ", "奖励：") +
+    (a.c ? "+" + a.c + " " + T("монет", "coins", "金币") : "") +
+    (a.c && a.g ? ", " : "") +
+    (a.g ? "+" + a.g + " " + T("гемов", "gems", "宝石") : ""));
+}
+
+function openAchievements() {
+  var html = "<h3>" + T("Достижения", "Achievements", "成就") + "</h3>" +
+    '<p class="sub">' + T("Награда за прогресс. Заберите выполненное.", "Rewards for progress. Claim what's done.", "进度奖励，完成后领取。") + "</p>";
+  ACHIEVEMENTS.forEach(function (a) {
+    var have = achvHave(a), claimed = !!state.achv[a.id];
+    html += '<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)">' +
+      '<div style="flex:1;min-width:0"><b>' + esc(a.name) + "</b>" +
+      '<div class="sub" style="font-size:12px">' + esc(a.desc) + " · " + have + "/" + a.target + "</div></div>" +
+      (claimed ? '<span class="sub" style="font-size:12px">' + T("Получено", "Claimed", "已领取") + "</span>"
+        : (have >= a.target
+          ? '<button class="btn btn-primary btn-sm" data-claim="' + a.id + '" type="button">' + T("Забрать", "Claim", "领取") + "</button>"
+          : '<span class="sub num" style="font-size:12px;white-space:nowrap">' +
+            (a.c ? "+" + a.c + " " + T("монет", "coins", "金币") : "") +
+            (a.c && a.g ? " · " : "") +
+            (a.g ? "+" + a.g + " " + T("гемов", "gems", "宝石") : "") + "</span>")) +
+      "</div>";
+  });
+  openSheet(html);
+  $$("[data-claim]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var a = ACHIEVEMENTS.find(function (x) { return x.id === b.dataset.claim; });
+      if (!a) return;
+      achvClaim(a);
+      openAchievements();
+    });
+  });
 }
 
 function openProfile() {
@@ -3525,6 +3599,7 @@ async function startBattle() {
 
   if (reward.won) {
     state.winStreak++;
+    state.bestStreak = Math.max(state.bestStreak || 0, state.winStreak);
     state.loseStreak = 0;
   } else {
     state.loseStreak++;
@@ -4406,6 +4481,8 @@ function bindEvents() {
 
   $("#chipTrophies").addEventListener("click", function () { switchView("duel"); });
   $("#editProfile").addEventListener("click", openProfile);
+  var achvBtn = $("#achvBtn");
+  if (achvBtn) achvBtn.addEventListener("click", openAchievements);
   $("#avatarBtn").addEventListener("click", openProfile);
   $("#chipCoins").addEventListener("click", function () { switchView("shop"); });
   $("#chipGems").addEventListener("click", function () { switchView("shop"); });
